@@ -1,6 +1,6 @@
 // Η εφαρμογή ανοίγει και χωρίς σύνδεση. Τα δεδομένα τα κρατάει το Firebase (και offline).
-const CACHE = "fcost-76e4fdded6";
-const SHELL = ["./", "index.html", "shim.js", "config.js", "manifest.webmanifest",
+const CACHE = "fcost-3ce3285b7b";
+const SHELL = ["./", "index.html", "shim.js", "config.js", "manifest.webmanifest", "fonts/manrope.css",
   "icons/icon-192.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", e => {

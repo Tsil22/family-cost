@@ -1,14 +1,14 @@
 <title>Κοινά Έξοδα Σπιτιού</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
 <style>
 /* Layout: one narrow column, a household ledger — month summary first, then add form, then the month's entries. */
 :root{
   --bg:#f3f5f4; --surface:#ffffff; --ink:#18221f; --muted:#5d6b66; --line:#dbe2df;
   --accent:#1f6f5c; --accent-ink:#ffffff; --accent-soft:#e0efea;
   --p1:#2d6fb3; --p2:#b24a7a; --warn:#b4541b; --good:#1f7a4d;
-  --display:"Commissioner",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif;
+  --display:"Manrope",system-ui,sans-serif; --body:"Manrope",system-ui,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#111816; --surface:#19221f; --ink:#e6eeeb; --muted:#93a39d; --line:#2b3733;
@@ -298,6 +298,25 @@ function ensureOpt(sel,v){if(v&&![...sel.options].some(o=>o.value===v)){const o=
   b.onclick=()=>{$("bCat").value=c;$("bName").value=c;$("bAmount").focus()};chips.appendChild(b)})}
 $("date").value=today();
 
+const FIX={"ΚΛΑΡΝΑ":"Klarna","KLARNA":"Klarna","ΠΡΩΤΥΠΑ":"Πρότυπα","ΟΣΛΟ":"Όσλο"};
+function sentence(t){
+  t=String(t||"").trim();if(!t)return t;
+  if(FIX[t.toUpperCase()])return FIX[t.toUpperCase()];
+  const letters=t.replace(/[^A-Za-zΑ-Ωα-ωΆ-Ώά-ώϊϋΐΰ]/g,"");
+  if(letters.length<2||letters!==letters.toUpperCase())return t;
+  return t.split(/(\s+)/).map((w,i)=>{
+    const lw=w.replace(/[^A-Za-zΑ-Ωα-ωΆ-Ώά-ώϊϋΐΰ]/g,"");
+    if(lw.length&&lw.length<=3&&i>0)return w;
+    if(lw.length&&lw.length<=3&&i===0&&t.split(/\s+/).length===1)return w;
+    const l=w.toLocaleLowerCase("el-GR").replace(/σ(?=[^A-Za-zΑ-Ωα-ωΆ-Ώά-ώ]|$)/g,"ς");
+    return i===0?l.charAt(0).toLocaleUpperCase("el-GR")+l.slice(1):l;
+  }).join("");
+}
+const fixedIds=new Set();
+function fixCase(col,id,field,val){
+  const v=sentence(val);if(!db||v===val||fixedIds.has(col+id))return;
+  fixedIds.add(col+id);try{db.collection(col).doc(id).update({[field]:v}).catch(()=>{})}catch(e){}
+}
 function setStatus(t,err){$("status").textContent=t;$("status").className="status"+(err?" err":"");$("status").hidden=!t}
 function nm(p){return names[p]||(p==="p1"?"Άτομο 1":"Άτομο 2")}
 function other(p){return p==="p1"?"p2":"p1"}
@@ -407,7 +426,7 @@ $("form").addEventListener("submit",async ev=>{
   if(!db){setStatus("Η αποθήκευση δεν είναι διαθέσιμη ακόμη. Περίμενε να φορτώσει η εφαρμογή.",true);return}
   const amount=parseAmount($("amount").value);
   if(!amount){setStatus("Γράψε ένα έγκυρο ποσό, π.χ. 12,50.",true);$("amount").focus();return}
-  const data={amount,date:$("date").value||today(),desc:$("desc").value.trim(),category:$("cat").value,payer:$("payer").value,shared:$("cat").value===SETTLE?false:shared};
+  const data={amount,date:$("date").value||today(),desc:sentence($("desc").value),category:$("cat").value,payer:$("payer").value,shared:$("cat").value===SETTLE?false:shared};
   $("saveBtn").disabled=true;
   try{
     if(editingId){const old=expenses.find(x=>x.id===editingId);await db.collection("expenses").doc(editingId).set({...data,createdAt:old?.createdAt||Date.now()})}
@@ -548,7 +567,7 @@ function renderBills(key){
 $("billForm").addEventListener("submit",async ev=>{
   ev.preventDefault();
   if(!db){setStatus("Η αποθήκευση δεν είναι διαθέσιμη ακόμη. Περίμενε να φορτώσει η εφαρμογή.",true);return}
-  const name=$("bName").value.trim();if(!name){$("bName").focus();return}
+  const name=sentence($("bName").value);if(!name){$("bName").focus();return}
   const raw=$("bAmount").value.trim();const amount=raw?parseAmount(raw):0;
   if(raw&&!amount){setStatus("Γράψε ένα έγκυρο ποσό, π.χ. 60 ή 45,90.",true);$("bAmount").focus();return}
   const dv=Math.round(Number($("bDay").value)||0);const day=dv?Math.min(31,Math.max(1,dv)):0;
@@ -709,12 +728,12 @@ render();
     render();
   },()=>{});
   db.collection("bills").onSnapshot(snap=>{
-    bills=snap.docs.map(d=>{const x=d.data();return{id:d.id,name:String(x.name||"Πάγιο"),amount:Number(x.amount)||0,day:Math.min(31,Math.max(0,Math.round(Number(x.day)||0))),freq:["w","2w"].includes(x.freq)?x.freq:"m",wday:Math.min(6,Math.max(0,Math.round(Number(x.wday)||0))),start:/^\d{4}-\d{2}-\d{2}$/.test(x.start||"")?x.start:"",category:String(x.category||"Άλλο πάγιο"),payer:x.payer==="p2"?"p2":"p1",shared:x.shared!==false,createdAt:Number(x.createdAt)||0}});
+    bills=snap.docs.map(d=>{const x=d.data();fixCase("bills",d.id,"name",String(x.name||""));return{id:d.id,name:sentence(String(x.name||"Πάγιο")),amount:Number(x.amount)||0,day:Math.min(31,Math.max(0,Math.round(Number(x.day)||0))),freq:["w","2w"].includes(x.freq)?x.freq:"m",wday:Math.min(6,Math.max(0,Math.round(Number(x.wday)||0))),start:/^\d{4}-\d{2}-\d{2}$/.test(x.start||"")?x.start:"",category:String(x.category||"Άλλο πάγιο"),payer:x.payer==="p2"?"p2":"p1",shared:x.shared!==false,createdAt:Number(x.createdAt)||0}});
     render();
   },()=>setStatus("Δεν ήταν δυνατή η φόρτωση των παγίων.",true));
   db.collection("expenses").onSnapshot(snap=>{
     clearTimeout(timer);setStatus("");
-    expenses=snap.docs.map(d=>{const x=d.data();return{id:d.id,amount:Number(x.amount)||0,date:String(x.date||""),desc:String(x.desc||""),category:String(x.category||"Άλλα"),payer:x.payer==="p2"?"p2":"p1",shared:!!x.shared,billId:x.billId?String(x.billId):"",occ:/^\d{4}-\d{2}-\d{2}$/.test(x.occ||"")?x.occ:"",createdAt:Number(x.createdAt)||0}});
+    expenses=snap.docs.map(d=>{const x=d.data();fixCase("expenses",d.id,"desc",String(x.desc||""));return{id:d.id,amount:Number(x.amount)||0,date:String(x.date||""),desc:sentence(String(x.desc||"")),category:String(x.category||"Άλλα"),payer:x.payer==="p2"?"p2":"p1",shared:!!x.shared,billId:x.billId?String(x.billId):"",occ:/^\d{4}-\d{2}-\d{2}$/.test(x.occ||"")?x.occ:"",createdAt:Number(x.createdAt)||0}});
     render();
   },err=>{clearTimeout(timer);setStatus("Δεν ήταν δυνατή η φόρτωση των εξόδων.",true)});
 })();

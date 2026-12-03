@@ -7,6 +7,9 @@ import hashlib
 FB = "https://www.gstatic.com/firebasejs/10.12.2/"
 src = open("src/koina-exoda.html", encoding="utf8").read()
 src = src.replace('<meta name="claude:viewport-fit-sides" content="cover">\n', "")
+import re
+src = re.sub(r'<link rel="stylesheet" href="https://fonts.googleapis.com[^>]*>\n?', "", src)
+src = src.replace('<link rel="preconnect" href="https://fonts.googleapis.com">\n', "")
 
 head = """<!doctype html>
 <html lang="el"><head>
@@ -21,6 +24,7 @@ head = """<!doctype html>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="fonts/manrope.css">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
 <script src="FB/firebase-app-compat.js"></script>
 <script src="FB/firebase-auth-compat.js"></script>
