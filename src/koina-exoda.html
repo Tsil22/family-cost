@@ -97,8 +97,24 @@ ul.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .mlist li span{min-width:0;overflow-wrap:anywhere}
 @media (max-width:480px){.bill{grid-template-columns:auto minmax(0,1fr)}.bctl{grid-column:1/-1;justify-content:flex-start;padding-left:44px}}
 #billsAll{margin-top:14px}
+.report{display:flex;flex-direction:column;gap:16px;background:var(--surface);color:var(--ink)}
+.report .rh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;border-bottom:2px solid var(--accent);padding-bottom:8px}
+.report .rh b{font-family:var(--display);font-size:1.25rem}
+.report .rh span{font-size:.78rem;color:var(--muted)}
+.report h3{font-family:var(--display);font-size:.95rem;margin:0 0 6px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.tile{background:var(--bg);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
+.tile span{font-size:.75rem;color:var(--muted)}.tile b{font-variant-numeric:tabular-nums;font-size:1.02rem}
+.rtable-wrap{overflow-x:auto}
+table.rt{width:100%;border-collapse:collapse;font-size:.84rem;font-variant-numeric:tabular-nums}
+table.rt th{text-align:left;font-weight:600;color:var(--muted);font-size:.76rem;border-bottom:1px solid var(--line);padding:5px 6px}
+table.rt td{border-bottom:1px solid var(--line);padding:6px;vertical-align:top}
+table.rt td.r,table.rt th.r{text-align:right;white-space:nowrap}
+table.rt tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--line)}
+.mbar{display:inline-block;height:7px;border-radius:4px;background:var(--accent);vertical-align:middle}
+.report.pdf{--bg:#f1f4f3;--surface:#ffffff;--ink:#16201d;--muted:#566561;--line:#d8e0dd;--accent:#1f6f5c;--p1:#2d6fb3;--p2:#b24a7a;--good:#1f7a4d;--warn:#b4541b;padding:18px;width:720px}
 .wrap{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border-top:1px solid var(--line);
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border-top:1px solid var(--line);
   padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
 .tabbar button{border:0;background:none;border-radius:10px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:.72rem;color:var(--muted)}
 .tabbar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -212,6 +228,18 @@ details[open] summary{margin-bottom:12px}
     <ul class="list" id="list"><li class="empty">Τα έξοδα του μήνα θα εμφανιστούν εδώ. Πρόσθεσε το πρώτο από τη φόρμα παραπάνω.</li></ul>
   </section>
 
+  <section class="panel" data-tab="anafora" aria-labelledby="repH">
+    <div class="billhead">
+      <h2 id="repH">Αναφορά</h2>
+      <div class="seg" role="group" aria-label="Περίοδος" style="flex:0 1 220px">
+        <button type="button" id="rp-m" aria-pressed="true">Μήνας</button>
+        <button type="button" id="rp-y" aria-pressed="false">Έτος</button>
+      </div>
+    </div>
+    <div class="report" id="report"></div>
+    <div class="actions"><span class="status" id="pdfMsg" style="margin-right:auto"></span><button type="button" class="primary" id="pdfBtn">Εξαγωγή PDF</button></div>
+  </section>
+
   <section class="panel" data-tab="rythmiseis" aria-labelledby="setH">
     <div>
       <h2 id="setH" style="margin-bottom:12px">Ρυθμίσεις</h2>
@@ -236,6 +264,7 @@ details[open] summary{margin-bottom:12px}
   <button type="button" data-go="arxiki"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/></svg>Αρχική</button>
   <button type="button" data-go="pagia"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/></svg>Πάγια</button>
   <button type="button" data-go="exoda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>Έξοδα</button>
+  <button type="button" data-go="anafora"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Αναφορά</button>
   <button type="button" data-go="rythmiseis"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Ρυθμίσεις</button>
 </nav>
 
@@ -315,6 +344,7 @@ function render(){
   });
 
   renderBills(key);
+  renderReport();
   const list=$("list");list.textContent="";
   if(!month.length){const li=document.createElement("li");li.className="empty";li.textContent=db?"Δεν υπάρχουν κινήσεις αυτόν τον μήνα. Πρόσθεσε ένα έξοδο από τη φόρμα παραπάνω.":"Τα έξοδα του μήνα θα εμφανιστούν εδώ.";list.appendChild(li);return}
   month.forEach(e=>{
@@ -532,7 +562,7 @@ $("importBtn").onclick=async()=>{
   finally{$("importBtn").disabled=false}
 };
 
-const TABS=["arxiki","pagia","exoda","rythmiseis"];
+const TABS=["arxiki","pagia","exoda","anafora","rythmiseis"];
 function showTab(t){
   if(!TABS.includes(t))t="arxiki";
   document.querySelectorAll("[data-tab]").forEach(s=>s.hidden=s.dataset.tab!==t);
@@ -545,6 +575,83 @@ window.addEventListener("hashchange",()=>showTab(location.hash.slice(1)));
 $("goBills").onclick=()=>showTab("pagia");
 $("goAdd").onclick=()=>{showTab("exoda");$("amount").focus()};
 showTab(location.hash.slice(1));
+
+let repMode="m";
+function setRep(m){repMode=m;$("rp-m").setAttribute("aria-pressed",String(m==="m"));$("rp-y").setAttribute("aria-pressed",String(m==="y"));renderReport()}
+$("rp-m").onclick=()=>setRep("m");$("rp-y").onclick=()=>setRep("y");
+function mk(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function tiles(list){const g=mk("div","tiles");list.forEach(([l,v])=>{const t=mk("div","tile");t.append(mk("span",null,l),mk("b",null,v));g.appendChild(t)});return g}
+function table(head,rows,foot,right){
+  const w=mk("div","rtable-wrap"),t=mk("table","rt"),th=mk("thead"),tr=mk("tr");
+  head.forEach((h,i)=>tr.appendChild(mk("th",right.includes(i)?"r":null,h)));th.appendChild(tr);t.appendChild(th);
+  const tb=mk("tbody");rows.forEach(r=>{const x=mk("tr");r.forEach((c,i)=>{const td=mk("td",right.includes(i)?"r":null);if(c instanceof Node)td.appendChild(c);else td.textContent=c;x.appendChild(td)});tb.appendChild(x)});t.appendChild(tb);
+  if(foot){const tf=mk("tfoot"),x=mk("tr");foot.forEach((c,i)=>x.appendChild(mk("td",right.includes(i)?"r":null,c)));tf.appendChild(x);t.appendChild(tf)}
+  w.appendChild(t);return w}
+function catTable(list,total){
+  const by={};list.forEach(e=>by[e.category]=(by[e.category]||0)+e.amount);
+  const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v])=>[c,fmt.format(v),total?Math.round(v/total*100)+"%":"–"]);
+  return table(["Κατηγορία","Ποσό","%"],rows,["Σύνολο",fmt.format(total),"100%"],[1,2])}
+function sec(title,node){const d=mk("div");d.append(mk("h3",null,title),node);return d}
+function renderReport(){
+  const r=$("report");if(!r)return;r.textContent="";
+  const sum=l=>l.reduce((a,e)=>a+e.amount,0);
+  const head=mk("div","rh");
+  const gen="Έκδοση "+new Date().toLocaleDateString("el-GR");
+  if(repMode==="m"){
+    const key=ym.y+"-"+String(ym.m+1).padStart(2,"0");
+    const list=expenses.filter(e=>e.date.startsWith(key)&&e.category!==SETTLE).sort((a,b)=>a.date.localeCompare(b.date));
+    const tot=sum(list),sh=sum(list.filter(e=>e.shared));
+    head.append(mk("b",null,"Αναφορά "+MONTHS[ym.m]+" "+ym.y),mk("span",null,gen));r.appendChild(head);
+    r.appendChild(tiles([["Σύνολο",fmt.format(tot)],["Κοινά",fmt.format(sh)],["Προσωπικά",fmt.format(tot-sh)],["Πλήρωσε "+nm("p1"),fmt.format(sum(list.filter(e=>e.payer==="p1")))],["Πλήρωσε "+nm("p2"),fmt.format(sum(list.filter(e=>e.payer==="p2")))]]));
+    if(bills.length){
+      const rows=[...bills].sort((a,b)=>a.name.localeCompare(b.name,"el")).map(b=>{const pay=expenses.find(e=>e.billId===b.id&&e.date.startsWith(key));
+        return [b.name,pay?"Πληρώθηκε "+Number(pay.date.slice(8,10))+"/"+(ym.m+1)+" ("+nm(pay.payer)+")":"Εκκρεμεί",fmt.format(pay?pay.amount:b.amount)]});
+      const paid=bills.filter(b=>expenses.some(e=>e.billId===b.id&&e.date.startsWith(key))).length;
+      r.appendChild(sec("Πάγια ("+paid+" από "+bills.length+" πληρώθηκαν)",table(["Πάγιο","Κατάσταση","Ποσό"],rows,null,[2])));
+    }
+    r.appendChild(sec("Ανά κατηγορία",list.length?catTable(list,tot):mk("p","muted","Καμία κίνηση αυτόν τον μήνα.")));
+    if(list.length)r.appendChild(sec("Κινήσεις ("+list.length+")",table(["Ημ/νία","Περιγραφή","Κατηγορία","Ποιος","Ποσό"],
+      list.map(e=>[Number(e.date.slice(8,10))+"/"+Number(e.date.slice(5,7)),e.desc||e.category,e.category,nm(e.payer)+(e.shared?"":" (προσωπικό)"),fmt.format(e.amount)]),
+      ["","","","Σύνολο",fmt.format(tot)],[4])));
+  }else{
+    const y=String(ym.y);
+    const list=expenses.filter(e=>e.date.startsWith(y+"-")&&e.category!==SETTLE);
+    const tot=sum(list);
+    const months=MONTHS.map((n,i)=>{const k=y+"-"+String(i+1).padStart(2,"0");return [n,sum(list.filter(e=>e.date.startsWith(k)))]});
+    const active=months.filter(m=>m[1]>0).length;const max=Math.max(1,...months.map(m=>m[1]));
+    head.append(mk("b",null,"Ετήσια αναφορά "+y),mk("span",null,gen));r.appendChild(head);
+    r.appendChild(tiles([["Σύνολο έτους",fmt.format(tot)],["Μέσος όρος μήνα",fmt.format(active?tot/active:0)],["Πλήρωσε "+nm("p1"),fmt.format(sum(list.filter(e=>e.payer==="p1")))],["Πλήρωσε "+nm("p2"),fmt.format(sum(list.filter(e=>e.payer==="p2")))]]));
+    r.appendChild(sec("Ανά μήνα",table(["Μήνας","","Ποσό"],months.map(([n,v])=>{const b=mk("span","mbar");b.style.width=Math.round(v/max*120)+"px";return [n,b,v?fmt.format(v):"–"]}),["Σύνολο","",fmt.format(tot)],[2])));
+    r.appendChild(sec("Ανά κατηγορία",list.length?catTable(list,tot):mk("p","muted","Καμία κίνηση αυτό το έτος.")));
+    if(bills.length){
+      const rows=[...bills].sort((a,b)=>a.name.localeCompare(b.name,"el")).map(b=>{const ps=list.filter(e=>e.billId===b.id);return [b.name,String(ps.length),fmt.format(sum(ps))]});
+      r.appendChild(sec("Πάγια μέσα στο έτος",table(["Πάγιο","Πληρωμές","Σύνολο"],rows,null,[1,2])));
+    }
+  }
+}
+function loadScript(src){return new Promise((ok,no)=>{if(window.html2pdf)return ok();const sc=document.createElement("script");sc.src=src;sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)})}
+$("pdfBtn").onclick=async()=>{
+  const btn=$("pdfBtn"),msg=$("pdfMsg");btn.disabled=true;msg.className="status";msg.textContent="Δημιουργία PDF…";
+  const name=(repMode==="m"?"anafora-"+ym.y+"-"+String(ym.m+1).padStart(2,"0"):"anafora-"+ym.y)+".pdf";
+  let holder=null;
+  try{
+    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js");
+    holder=document.createElement("div");holder.style.cssText="position:absolute;left:-10000px;top:0";
+    const clone=$("report").cloneNode(true);clone.removeAttribute("id");clone.classList.add("pdf");holder.appendChild(clone);document.body.appendChild(holder);
+    const blob=await window.html2pdf().set({margin:[10,8,10,8],filename:name,image:{type:"jpeg",quality:0.95},html2canvas:{scale:2,backgroundColor:"#ffffff",scrollX:0,scrollY:0,windowWidth:800},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},pagebreak:{mode:["css"],avoid:["tr",".tile",".rh","h3"]}}).from(clone).outputPdf("blob");
+    let dl=null;try{dl=await window.claude?.use("downloads")}catch(e){}
+    if(dl){await dl.save({filename:name,data:blob})}
+    else{
+      const file=new File([blob],name,{type:"application/pdf"});
+      if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name})}
+      else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+    }
+    msg.textContent="Έτοιμο: "+name;
+  }catch(err){
+    if(err&&(err.name==="AbortError"||err.code==="declined")){msg.textContent=""}
+    else{msg.className="status err";msg.textContent="Δεν έγινε το PDF. Έλεγξε τη σύνδεση στο ίντερνετ και δοκίμασε ξανά."}
+  }finally{btn.disabled=false;if(holder)holder.remove()}
+};
 
 $("prev").onclick=()=>{ym.m--;if(ym.m<0){ym.m=11;ym.y--}render()};
 $("next").onclick=()=>{ym.m++;if(ym.m>11){ym.m=0;ym.y++}render()};
