@@ -1,5 +1,5 @@
 // Η εφαρμογή ανοίγει και χωρίς σύνδεση. Τα δεδομένα τα κρατάει το Firebase (και offline).
-const CACHE = "fcost-92dc359d6d";
+const CACHE = "fcost-0c2ec97197";
 const SHELL = ["./", "index.html", "shim.js", "config.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/apple-touch-icon.png"];
 

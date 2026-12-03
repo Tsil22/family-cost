@@ -97,6 +97,9 @@ ul.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .mlist li span{min-width:0;overflow-wrap:anywhere}
 @media (max-width:480px){.bill{grid-template-columns:auto minmax(0,1fr)}.bctl{grid-column:1/-1;justify-content:flex-start;padding-left:44px}}
 #billsAll{margin-top:14px}
+.xfer{display:flex;flex-direction:column;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.xfer p{margin:0;font-size:.85rem}
+textarea{font:inherit;font-size:.8rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%;resize:vertical}
 .acct{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);font-size:.88rem;color:var(--muted)}
 .acct span{min-width:0;overflow-wrap:anywhere}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
@@ -192,6 +195,13 @@ details[open] summary{margin-bottom:12px}
         <label>Όνομα 2<input id="name2" maxlength="24"></label>
         <div class="full actions"><button type="submit" class="primary">Αποθήκευση ονομάτων</button></div>
       </form>
+      <div class="xfer">
+        <h2>Μεταφορά δεδομένων</h2>
+        <p class="muted">Για να περάσεις τα έξοδα και τα πάγια σε άλλη έκδοση της εφαρμογής: «Αντιγραφή» εδώ, «Επικόλληση» και «Εισαγωγή» εκεί.</p>
+        <textarea id="xferText" rows="4" placeholder="Τα δεδομένα εμφανίζονται ή επικολλώνται εδώ"></textarea>
+        <div class="actions"><button type="button" id="exportBtn">Αντιγραφή δεδομένων</button><button type="button" class="primary" id="importBtn">Εισαγωγή</button></div>
+        <div class="status" id="xferMsg"></div>
+      </div>
       <div class="acct" id="acct" hidden><span id="acctEmail"></span><button type="button" id="signOut">Αποσύνδεση</button></div>
     </details>
   </section>
@@ -432,6 +442,37 @@ $("billForm").addEventListener("submit",async ev=>{
     $("billForm").reset();$("bCat").value="ΔΕΗ";setBShared(true);setStatus("");
   }catch(err){setStatus(writeErr(err),true)}
 });
+
+function exportData(){
+  const o={app:"koina-exoda",v:1,settings:{names},bills:{},expenses:{}};
+  bills.forEach(b=>{const {id,...r}=b;o.bills[id]=r});
+  expenses.forEach(e=>{const {id,...r}=e;if(!r.billId)delete r.billId;o.expenses[id]=r});
+  return JSON.stringify(o);
+}
+$("exportBtn").onclick=()=>{
+  const t=exportData();$("xferText").value=t;
+  const sel=()=>{$("xferText").focus();$("xferText").select();$("xferMsg").textContent="Επίλεξε το κείμενο και κάνε αντιγραφή."};
+  try{navigator.clipboard.writeText(t).then(()=>{$("xferMsg").textContent="Αντιγράφηκαν "+expenses.length+" κινήσεις και "+bills.length+" πάγια."},sel)}catch(e){sel()}
+};
+$("importBtn").onclick=async()=>{
+  const m=$("xferMsg");m.className="status";
+  if(!db){m.textContent="Η αποθήκευση δεν είναι διαθέσιμη ακόμη.";return}
+  let o;try{o=JSON.parse($("xferText").value.trim())}catch(e){m.className="status err";m.textContent="Το κείμενο δεν είναι σωστό. Επικόλλησε ολόκληρο ό,τι αντέγραψες.";return}
+  if(!o||typeof o!=="object"||(!o.bills&&!o.expenses)){m.className="status err";m.textContent="Δεν βρέθηκαν δεδομένα στο κείμενο.";return}
+  const ok=id=>/^[A-Za-z0-9_-]{1,100}$/.test(id);
+  let nb=0,ne=0;$("importBtn").disabled=true;m.textContent="Εισαγωγή…";
+  try{
+    if(o.settings&&o.settings.names){const n=o.settings.names;await db.doc("settings/names").set({p1:String(n.p1||"Άτομο 1").slice(0,24),p2:String(n.p2||"Άτομο 2").slice(0,24)})}
+    for(const [id,b] of Object.entries(o.bills||{})){if(!ok(id))continue;
+      await db.collection("bills").doc(id).set({name:String(b.name||"Πάγιο").slice(0,60),amount:Number(b.amount)||0,day:Math.min(31,Math.max(1,Number(b.day)||1)),category:String(b.category||"Άλλο πάγιο"),payer:b.payer==="p2"?"p2":"p1",shared:b.shared!==false,createdAt:Number(b.createdAt)||Date.now()});nb++}
+    for(const [id,e] of Object.entries(o.expenses||{})){if(!ok(id))continue;
+      const d={amount:Number(e.amount)||0,date:/^\d{4}-\d{2}-\d{2}$/.test(e.date)?e.date:today(),desc:String(e.desc||"").slice(0,80),category:String(e.category||"Άλλα"),payer:e.payer==="p2"?"p2":"p1",shared:!!e.shared,createdAt:Number(e.createdAt)||Date.now()};
+      if(e.billId&&ok(String(e.billId)))d.billId=String(e.billId);
+      await db.collection("expenses").doc(id).set(d);ne++}
+    m.textContent="Έγινε: "+ne+" κινήσεις και "+nb+" πάγια. Αν το ξανακάνεις, δεν θα διπλασιαστούν.";$("xferText").value="";
+  }catch(err){m.className="status err";m.textContent=writeErr(err)}
+  finally{$("importBtn").disabled=false}
+};
 
 $("prev").onclick=()=>{ym.m--;if(ym.m<0){ym.m=11;ym.y--}render()};
 $("next").onclick=()=>{ym.m++;if(ym.m>11){ym.m=0;ym.y++}render()};
