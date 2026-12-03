@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Μόνο εσείς οι δύο: βάλτε εδώ τα ίδια email με το config.js (με μικρά γράμματα).
+    match /{document=**} {
+      allow read, write: if request.auth != null
+        && request.auth.token.email.lower() in ['email1@example.com', 'email2@example.com'];
+    }
+  }
+}

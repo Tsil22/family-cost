@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="el"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f6f5c">
+<meta name="description" content="Τα κοινά έξοδα και τα πάγια του σπιτιού, μαζί.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Έξοδα">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<script src="shim.js"></script>
+<title>Κοινά Έξοδα Σπιτιού</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one narrow column, a household ledger — month summary first, then add form, then the month's entries. */
+:root{
+  --bg:#f3f5f4; --surface:#ffffff; --ink:#18221f; --muted:#5d6b66; --line:#dbe2df;
+  --accent:#1f6f5c; --accent-ink:#ffffff; --accent-soft:#e0efea;
+  --p1:#2d6fb3; --p2:#b24a7a; --warn:#b4541b; --good:#1f7a4d;
+  --display:"Commissioner",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111816; --surface:#19221f; --ink:#e6eeeb; --muted:#93a39d; --line:#2b3733;
+  --accent:#5cc0a4; --accent-ink:#0b1512; --accent-soft:#1d3530;
+  --p1:#79aee6; --p2:#e28bb3; --warn:#f0a070; --good:#6fd39c; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111816; --surface:#19221f; --ink:#e6eeeb; --muted:#93a39d; --line:#2b3733;
+  --accent:#5cc0a4; --accent-ink:#0b1512; --accent-soft:#1d3530;
+  --p1:#79aee6; --p2:#e28bb3; --warn:#f0a070; --good:#6fd39c; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45}
+.wrap{max-width:720px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:18px}
+h1,h2{font-family:var(--display);margin:0;text-wrap:balance}
+h1{font-size:1.5rem;font-weight:700;letter-spacing:-.01em}
+h2{font-size:1.02rem;font-weight:600}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.month{display:flex;align-items:center;gap:6px}
+.month b{font-family:var(--display);font-weight:600;min-width:9.5em;text-align:center}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 12px}
+button:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.icon{width:36px;height:36px;padding:0;display:grid;place-items:center;font-size:1.1rem}
+.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.total{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.total .big{font-family:var(--display);font-size:2rem;font-weight:700;letter-spacing:-.02em}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.who{border-radius:10px;padding:10px 12px;background:var(--bg);display:flex;flex-direction:column;gap:2px;min-width:0}
+.who .lbl{font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:6px}
+.dot{width:9px;height:9px;border-radius:50%;flex:none}
+.d1{background:var(--p1)}.d2{background:var(--p2)}
+.who .v{font-weight:600;font-size:1.1rem}
+.balance{border-radius:10px;padding:12px;background:var(--accent-soft);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.balance strong{font-family:var(--display)}
+.cats{display:flex;flex-direction:column;gap:8px}
+.cat{display:grid;grid-template-columns:minmax(0,9.5em) 1fr auto;gap:10px;align-items:center;font-size:.9rem}
+.bar{height:8px;border-radius:4px;background:var(--bg);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:4px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--muted);min-width:0}
+input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%;min-width:0}
+.full{grid-column:1/-1}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-width:0;padding:8px 6px;font-size:.88rem}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink);font-weight:600}
+.actions{display:flex;gap:8px;justify-content:flex-end}
+ul.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .date{font-size:.78rem;color:var(--muted);width:2.6em;text-align:center;line-height:1.15}
+.row .date b{display:block;font-size:1.05rem;color:var(--ink);font-family:var(--display)}
+.row .desc{min-width:0}
+.row .desc div:first-child{font-weight:500;overflow-wrap:anywhere}
+.row .meta{font-size:.78rem;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.chip{font-size:.72rem;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.row .amt{text-align:right;font-weight:600;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.row .ops{display:flex;gap:4px}
+.row .ops button{padding:3px 8px;font-size:.76rem;font-weight:400}
+.danger{color:var(--warn);border-color:var(--warn)}
+.empty{padding:18px 4px;text-align:center;color:var(--muted)}
+.status{font-size:.82rem;color:var(--muted)}
+.status.err{color:var(--warn)}
+.billhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.progress{height:6px;border-radius:3px;background:var(--bg);overflow:hidden}
+.progress i{display:block;height:100%;background:var(--good)}
+.bill{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.bill:first-child{border-top:0}
+.check{width:34px;height:34px;border-radius:50%;padding:0;display:grid;place-items:center;font-size:1rem;border:2px solid var(--line);background:var(--surface)}
+.bill.paid .check{background:var(--good);border-color:var(--good);color:var(--surface)}
+.bill.paid .bname{color:var(--muted);text-decoration:line-through}
+.bname{font-weight:500;overflow-wrap:anywhere}
+.bmeta{font-size:.78rem;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.st{font-size:.72rem;padding:1px 8px;border-radius:999px;font-weight:600}
+.st.pend{background:var(--accent-soft);color:var(--ink)}
+.st.late{background:var(--warn);color:var(--surface)}
+.st.ok{background:var(--good);color:var(--surface)}
+.bctl{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.bctl input{width:6.5em;padding:6px 8px;text-align:right}
+.bctl select{width:auto;padding:6px 8px}
+.bctl .amtv{font-weight:600}
+.billrow-del{padding:3px 8px;font-size:.76rem}
+.mlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.mlist li{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.88rem}
+.mlist li span{min-width:0;overflow-wrap:anywhere}
+@media (max-width:480px){.bill{grid-template-columns:auto minmax(0,1fr)}.bctl{grid-column:1/-1;justify-content:flex-start;padding-left:44px}}
+#billsAll{margin-top:14px}
+.acct{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);font-size:.88rem;color:var(--muted)}
+.acct span{min-width:0;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chips button{padding:5px 10px;font-size:.82rem;border-radius:999px}
+details summary{cursor:pointer;font-family:var(--display);font-weight:600}
+details[open] summary{margin-bottom:12px}
+@media (max-width:480px){.split{grid-template-columns:1fr}.cat{grid-template-columns:minmax(0,7em) 1fr auto}.total .big{font-size:1.7rem}}
+@media (prefers-reduced-motion:no-preference){.bar i{transition:width .3s ease}}
+</style>
+</head><body>
+
+
+<div class="wrap">
+  <div class="top">
+    <h1>Κοινά Έξοδα</h1>
+    <div class="month">
+      <button class="icon" id="prev" aria-label="Προηγούμενος μήνας">‹</button>
+      <b id="monthLabel">—</b>
+      <button class="icon" id="next" aria-label="Επόμενος μήνας">›</button>
+    </div>
+  </div>
+  <div class="status" id="status">Φόρτωση δεδομένων…</div>
+
+  <section class="panel" aria-labelledby="sumH">
+    <div class="total">
+      <h2 id="sumH">Σύνολο μήνα</h2>
+      <span class="big num" id="total">0,00 €</span>
+    </div>
+    <div class="split">
+      <div class="who"><span class="lbl"><span class="dot d1"></span>Πλήρωσε <span id="n1a">—</span></span><span class="v num" id="paid1">0,00 €</span></div>
+      <div class="who"><span class="lbl"><span class="dot d2"></span>Πλήρωσε <span id="n2a">—</span></span><span class="v num" id="paid2">0,00 €</span></div>
+    </div>
+    <div class="balance">
+      <span id="balanceText">Είστε μια χαρά, κανείς δεν χρωστάει.</span>
+      <button id="settleBtn" hidden>Καταγραφή εξόφλησης</button>
+    </div>
+    <div class="cats" id="cats"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="billsH">
+    <div class="billhead">
+      <h2 id="billsH">Πάγια μήνα</h2>
+      <span class="num muted" id="billsSum"></span>
+    </div>
+    <div class="progress" id="billsProg" hidden><i id="billsBar" style="width:0"></i></div>
+    <ul class="list" id="bills"><li class="empty">Εδώ θα εμφανίζονται τα πάγια (ενοίκιο, ΔΕΗ, νερό, internet…). Πρόσθεσε το πρώτο από το «Διαχείριση παγίων» παρακάτω.</li></ul>
+    <details id="billsMgr">
+      <summary>Διαχείριση παγίων</summary>
+      <div class="chips" id="bChips" aria-label="Γρήγορη επιλογή"></div>
+      <form id="billForm" autocomplete="off">
+        <label class="full">Όνομα<input id="bName" placeholder="π.χ. ΔΕΗ, Ενοίκιο, Internet" maxlength="60" required></label>
+        <label>Συνήθες ποσό (€)<input id="bAmount" inputmode="decimal" placeholder="π.χ. 60"></label>
+        <label>Λήγει στις (μέρα μήνα)<input id="bDay" type="number" min="1" max="31" placeholder="π.χ. 10"></label>
+        <label>Κατηγορία<select id="bCat"></select></label>
+        <label>Συνήθως πληρώνει<select id="bPayer"><option value="p1">—</option><option value="p2">—</option></select></label>
+        <div class="full"><div class="seg" role="group" aria-label="Μοιρασιά παγίου">
+          <button type="button" id="bsh-shared" aria-pressed="true">Κοινό (50/50)</button>
+          <button type="button" id="bsh-personal" aria-pressed="false">Προσωπικό</button>
+        </div></div>
+        <div class="full actions"><button type="submit" class="primary">Προσθήκη παγίου</button></div>
+      </form>
+      <ul class="mlist" id="billsAll"></ul>
+    </details>
+  </section>
+
+  <section class="panel" aria-labelledby="addH">
+    <h2 id="addH">Νέο έξοδο</h2>
+    <form id="form" autocomplete="off">
+      <label>Ποσό (€)<input id="amount" inputmode="decimal" placeholder="π.χ. 42,50" required></label>
+      <label>Ημερομηνία<input id="date" type="date" required></label>
+      <label class="full">Περιγραφή<input id="desc" placeholder="π.χ. Σούπερ μάρκετ, ΔΕΗ" maxlength="80"></label>
+      <label>Κατηγορία<select id="cat"></select></label>
+      <label>Ποιος πλήρωσε<select id="payer"><option value="p1">—</option><option value="p2">—</option></select></label>
+      <div class="full"><div class="seg" role="group" aria-label="Μοιρασιά">
+        <button type="button" id="sh-shared" aria-pressed="true">Κοινό (50/50)</button>
+        <button type="button" id="sh-personal" aria-pressed="false">Προσωπικό</button>
+      </div></div>
+      <div class="full actions">
+        <button type="button" id="cancelEdit" hidden>Ακύρωση</button>
+        <button type="submit" class="primary" id="saveBtn">Προσθήκη</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel" aria-labelledby="listH">
+    <h2 id="listH">Κινήσεις μήνα</h2>
+    <ul class="list" id="list"><li class="empty">Τα έξοδα του μήνα θα εμφανιστούν εδώ. Πρόσθεσε το πρώτο από τη φόρμα παραπάνω.</li></ul>
+  </section>
+
+  <section class="panel">
+    <details>
+      <summary>Ρυθμίσεις</summary>
+      <form id="namesForm">
+        <label>Όνομα 1<input id="name1" maxlength="24"></label>
+        <label>Όνομα 2<input id="name2" maxlength="24"></label>
+        <div class="full actions"><button type="submit" class="primary">Αποθήκευση ονομάτων</button></div>
+      </form>
+      <div class="acct" id="acct" hidden><span id="acctEmail"></span><button type="button" id="signOut">Αποσύνδεση</button></div>
+    </details>
+  </section>
+</div>
+
+<script>
+(function(){
+const BILL_CATS=["Ενοίκιο","ΔΕΗ","Νερό","Κοινόχρηστα","Τηλέφωνο / Internet","Πιστωτικές κάρτες","Ποδόσφαιρο","Ωδείο","Σχολικές δραστηριότητες","Ασφάλειες","Άλλο πάγιο"];
+const DAILY_CATS=["Σούπερ μάρκετ","Καύσιμα / Μετακίνηση","Φαγητό έξω","Σπίτι","Υγεία","Παιδιά","Ψυχαγωγία","Ρούχα","Δώρα","Άλλα"];
+const CATS=[...DAILY_CATS,...BILL_CATS];
+const SETTLE="Εξόφληση";
+const MONTHS=["Ιανουάριος","Φεβρουάριος","Μάρτιος","Απρίλιος","Μάιος","Ιούνιος","Ιούλιος","Αύγουστος","Σεπτέμβριος","Οκτώβριος","Νοέμβριος","Δεκέμβριος"];
+const fmt=new Intl.NumberFormat("el-GR",{style:"currency",currency:"EUR"});
+const $=id=>document.getElementById(id);
+let db=null, bills=[], bShared=true, expenses=[], names={p1:"Χρήστος",p2:"Σύζυγος"}, editingId=null, shared=true;
+const now=new Date(); let ym={y:now.getFullYear(),m:now.getMonth()};
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+
+function addOpts(parent,list){list.forEach(c=>{const o=document.createElement("option");o.value=c;o.textContent=c;parent.appendChild(o)})}
+{const g1=document.createElement("optgroup");g1.label="Καθημερινά";addOpts(g1,DAILY_CATS);
+ const g2=document.createElement("optgroup");g2.label="Πάγια";addOpts(g2,BILL_CATS);$("cat").append(g1,g2)}
+addOpts($("bCat"),BILL_CATS);$("bCat").value="ΔΕΗ";
+function ensureOpt(sel,v){if(v&&![...sel.options].some(o=>o.value===v)){const o=document.createElement("option");o.value=v;o.textContent=v;o.dataset.extra="1";sel.appendChild(o)}}
+{const chips=$("bChips");BILL_CATS.filter(c=>c!=="Άλλο πάγιο").forEach(c=>{
+  const b=document.createElement("button");b.type="button";b.textContent="+ "+c;
+  b.onclick=()=>{$("bCat").value=c;$("bName").value=c;$("bAmount").focus()};chips.appendChild(b)})}
+$("date").value=today();
+
+function setStatus(t,err){$("status").textContent=t;$("status").className="status"+(err?" err":"");$("status").hidden=!t}
+function nm(p){return names[p]||(p==="p1"?"Άτομο 1":"Άτομο 2")}
+function other(p){return p==="p1"?"p2":"p1"}
+function setShared(v){shared=v;$("sh-shared").setAttribute("aria-pressed",String(v));$("sh-personal").setAttribute("aria-pressed",String(!v))}
+$("sh-shared").onclick=()=>setShared(true);
+$("sh-personal").onclick=()=>setShared(false);
+function setBShared(v){bShared=v;$("bsh-shared").setAttribute("aria-pressed",String(v));$("bsh-personal").setAttribute("aria-pressed",String(!v))}
+$("bsh-shared").onclick=()=>setBShared(true);
+$("bsh-personal").onclick=()=>setBShared(false);
+
+function parseAmount(s){s=String(s).trim().replace(/\s|€/g,"");if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");const n=Number(s);return isFinite(n)&&n>0?Math.round(n*100)/100:null}
+
+function render(){
+  $("monthLabel").textContent=MONTHS[ym.m]+" "+ym.y;
+  $("n1a").textContent=nm("p1");$("n2a").textContent=nm("p2");
+  for(const id of ["payer","bPayer"]){const ps=$(id).options;ps[0].textContent=nm("p1");ps[1].textContent=nm("p2")}
+  const key=ym.y+"-"+String(ym.m+1).padStart(2,"0");
+  const month=expenses.filter(e=>String(e.date||"").startsWith(key)).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||0)-(a.createdAt||0));
+  const spend=month.filter(e=>e.category!==SETTLE);
+  const total=spend.reduce((s,e)=>s+e.amount,0);
+  $("total").textContent=fmt.format(total);
+  $("paid1").textContent=fmt.format(spend.filter(e=>e.payer==="p1").reduce((s,e)=>s+e.amount,0));
+  $("paid2").textContent=fmt.format(spend.filter(e=>e.payer==="p2").reduce((s,e)=>s+e.amount,0));
+
+  // all-time balance: positive = p2 owes p1
+  let bal=0;
+  for(const e of expenses){
+    const sign=e.payer==="p1"?1:-1;
+    if(e.category===SETTLE) bal+=sign*e.amount;
+    else if(e.shared) bal+=sign*e.amount/2;
+  }
+  bal=Math.round(bal*100)/100;
+  const bt=$("balanceText");bt.textContent="";
+  if(Math.abs(bal)<0.01){bt.textContent="Είστε ισοφαρισμένοι, κανείς δεν χρωστάει.";$("settleBtn").hidden=true}
+  else{
+    const debtor=bal>0?"p2":"p1",cred=other(debtor);
+    const s=document.createElement("strong");s.className="num";s.textContent=fmt.format(Math.abs(bal));
+    bt.append(nm(debtor)+" χρωστάει ",s," σε "+nm(cred)+" (συνολικά, από τα κοινά έξοδα)");
+    $("settleBtn").hidden=false;$("settleBtn").dataset.debtor=debtor;$("settleBtn").dataset.amount=Math.abs(bal);
+  }
+
+  const by={};spend.forEach(e=>by[e.category]=(by[e.category]||0)+e.amount);
+  const cats=Object.entries(by).sort((a,b)=>b[1]-a[1]);const max=cats.length?cats[0][1]:1;
+  const ce=$("cats");ce.textContent="";
+  cats.forEach(([c,v])=>{
+    const r=document.createElement("div");r.className="cat";
+    const l=document.createElement("span");l.textContent=c;
+    const b=document.createElement("div");b.className="bar";const i=document.createElement("i");i.style.width=(v/max*100)+"%";b.appendChild(i);
+    const a=document.createElement("span");a.className="num muted";a.textContent=fmt.format(v)+" · "+Math.round(v/total*100)+"%";
+    r.append(l,b,a);ce.appendChild(r);
+  });
+
+  renderBills(key);
+  const list=$("list");list.textContent="";
+  if(!month.length){const li=document.createElement("li");li.className="empty";li.textContent=db?"Δεν υπάρχουν κινήσεις αυτόν τον μήνα. Πρόσθεσε ένα έξοδο από τη φόρμα παραπάνω.":"Τα έξοδα του μήνα θα εμφανιστούν εδώ.";list.appendChild(li);return}
+  month.forEach(e=>{
+    const li=document.createElement("li");li.className="row";
+    const d=document.createElement("div");d.className="date";const dd=document.createElement("b");dd.textContent=String(Number(e.date.slice(8,10)));d.append(dd,MONTHS[Number(e.date.slice(5,7))-1].slice(0,3));
+    const desc=document.createElement("div");desc.className="desc";
+    const t=document.createElement("div");
+    t.textContent=e.category===SETTLE?(nm(e.payer)+" → "+nm(other(e.payer))):(e.desc||e.category);
+    const meta=document.createElement("div");meta.className="meta";
+    const dot=document.createElement("span");dot.className="dot "+(e.payer==="p1"?"d1":"d2");
+    meta.append(dot,(e.category===SETTLE?"Εξόφληση":"Πλήρωσε "+nm(e.payer))+" · "+e.category);
+    if(e.category!==SETTLE){const c=document.createElement("span");c.className="chip";c.textContent=e.shared?"κοινό":"προσωπικό";meta.appendChild(c)}
+    if(e.billId){const c=document.createElement("span");c.className="chip";c.textContent="πάγιο";meta.appendChild(c)}
+    desc.append(t,meta);
+    const amt=document.createElement("div");amt.className="amt";
+    const v=document.createElement("span");v.className="num";v.textContent=fmt.format(e.amount);
+    const ops=document.createElement("div");ops.className="ops";
+    const ed=document.createElement("button");ed.textContent="Αλλαγή";ed.onclick=()=>startEdit(e);
+    const del=document.createElement("button");del.textContent="Διαγραφή";
+    del.onclick=()=>{
+      if(del.dataset.armed){removeExpense(e.id);return}
+      del.dataset.armed="1";del.textContent="Σίγουρα;";del.classList.add("danger");
+      setTimeout(()=>{if(del.isConnected){delete del.dataset.armed;del.textContent="Διαγραφή";del.classList.remove("danger")}},4000);
+    };
+    ops.append(ed,del);amt.append(v,ops);
+    li.append(d,desc,amt);list.appendChild(li);
+  });
+}
+
+function startEdit(e){
+  editingId=e.id;
+  $("amount").value=String(e.amount).replace(".",",");$("date").value=e.date;$("desc").value=e.desc||"";
+  if(e.category===SETTLE&&![...$("cat").options].some(o=>o.value===SETTLE)){const o=document.createElement("option");o.value=SETTLE;o.textContent=SETTLE;$("cat").appendChild(o)}
+  ensureOpt($("cat"),e.category);$("cat").value=e.category;$("payer").value=e.payer;setShared(!!e.shared);
+  $("addH").textContent="Αλλαγή εξόδου";$("saveBtn").textContent="Αποθήκευση";$("cancelEdit").hidden=false;
+  $("addH").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function resetForm(){
+  editingId=null;$("form").reset();$("date").value=today();setShared(true);
+  [...$("cat").options].forEach(o=>{if(o.value===SETTLE||o.dataset.extra)o.remove()});
+  $("addH").textContent="Νέο έξοδο";$("saveBtn").textContent="Προσθήκη";$("cancelEdit").hidden=true;
+}
+$("cancelEdit").onclick=resetForm;
+
+$("form").addEventListener("submit",async ev=>{
+  ev.preventDefault();
+  if(!db){setStatus("Η αποθήκευση δεν είναι διαθέσιμη ακόμη. Περίμενε να φορτώσει η εφαρμογή.",true);return}
+  const amount=parseAmount($("amount").value);
+  if(!amount){setStatus("Γράψε ένα έγκυρο ποσό, π.χ. 12,50.",true);$("amount").focus();return}
+  const data={amount,date:$("date").value||today(),desc:$("desc").value.trim(),category:$("cat").value,payer:$("payer").value,shared:$("cat").value===SETTLE?false:shared};
+  $("saveBtn").disabled=true;
+  try{
+    if(editingId){const old=expenses.find(x=>x.id===editingId);await db.collection("expenses").doc(editingId).set({...data,createdAt:old?.createdAt||Date.now()})}
+    else await db.collection("expenses").add({...data,createdAt:Date.now()});
+    const [y,m]=data.date.split("-").map(Number);ym={y,m:m-1};
+    resetForm();setStatus("");
+  }catch(err){setStatus(writeErr(err),true)}
+  finally{$("saveBtn").disabled=false}
+});
+
+async function removeExpense(id){
+  try{await db.collection("expenses").doc(id).delete()}catch(err){setStatus(writeErr(err),true)}
+}
+
+$("settleBtn").onclick=async()=>{
+  if(!db)return;
+  const debtor=$("settleBtn").dataset.debtor,amount=Number($("settleBtn").dataset.amount);
+  try{await db.collection("expenses").add({amount,date:today(),desc:"",category:SETTLE,payer:debtor,shared:false,createdAt:Date.now()});ym={y:new Date().getFullYear(),m:new Date().getMonth()}}
+  catch(err){setStatus(writeErr(err),true)}
+};
+
+$("namesForm").addEventListener("submit",async ev=>{
+  ev.preventDefault();
+  const n={p1:$("name1").value.trim()||"Άτομο 1",p2:$("name2").value.trim()||"Άτομο 2"};
+  names=n;render();
+  if(db){try{await db.doc("settings/names").set(n);setStatus("Τα ονόματα αποθηκεύτηκαν.");setTimeout(()=>setStatus(""),2500)}catch(err){setStatus(writeErr(err),true)}}
+});
+
+function writeErr(err){
+  const c=err&&err.code;
+  if(c==="permission_denied"||c==="permission-denied"||c==="not_granted")return "Δεν έχεις δικαίωμα αλλαγών. Ζήτα από τον κάτοχο να σε προσκαλέσει ως Editor.";
+  if(c==="quota_exceeded")return "Η βάση γέμισε. Διέγραψε παλιές κινήσεις για να συνεχίσεις.";
+  return "Η αποθήκευση απέτυχε. Δοκίμασε ξανά σε λίγο.";
+}
+
+function dueDate(b){const last=new Date(ym.y,ym.m+1,0).getDate();return ym.y+"-"+String(ym.m+1).padStart(2,"0")+"-"+String(Math.min(b.day,last)).padStart(2,"0")}
+function renderBills(key){
+  const ul=$("bills");ul.textContent="";
+  const sorted=[...bills].sort((a,b)=>a.day-b.day||a.name.localeCompare(b.name,"el"));
+  let paidN=0,pendSum=0;
+  const t=today(),isCur=key===t.slice(0,7);
+  sorted.forEach(b=>{
+    const pay=expenses.find(e=>e.billId===b.id&&e.date.startsWith(key));
+    const due=dueDate(b);
+    const li=document.createElement("li");li.className="bill"+(pay?" paid":"");
+    const chk=document.createElement("button");chk.className="check";chk.textContent=pay?"✓":"";
+    chk.setAttribute("aria-label",pay?"Αναίρεση πληρωμής "+b.name:"Σημείωση ως πληρωμένο "+b.name);
+    const mid=document.createElement("div");mid.style.minWidth="0";
+    const n=document.createElement("div");n.className="bname";n.textContent=b.name;
+    const meta=document.createElement("div");meta.className="bmeta";
+    const st=document.createElement("span");
+    if(pay){paidN++;st.className="st ok";st.textContent="Πληρώθηκε";meta.append(st,Number(pay.date.slice(8,10))+"/"+Number(pay.date.slice(5,7))+" από "+nm(pay.payer))}
+    else{
+      const late=(t>due)&&key<=t.slice(0,7);
+      st.className="st "+(late?"late":"pend");st.textContent=late?"Ληξιπρόθεσμο":"Εκκρεμεί";
+      meta.append(st,"λήγει "+Number(due.slice(8,10))+"/"+(ym.m+1)+" · "+(b.shared?"κοινό":"προσωπικό"));
+      pendSum+=b.amount;
+    }
+    if(b.category&&b.category!==b.name){const c=document.createElement("span");c.className="chip";c.textContent=b.category;meta.appendChild(c)}
+    mid.append(n,meta);
+    const ctl=document.createElement("div");ctl.className="bctl";
+    if(pay){
+      const v=document.createElement("span");v.className="num amtv";v.textContent=fmt.format(pay.amount);ctl.appendChild(v);
+      chk.onclick=()=>removeExpense(pay.id);
+    }else{
+      const a=document.createElement("input");a.inputMode="decimal";a.id="bamt-"+b.id;a.setAttribute("aria-label","Ποσό "+b.name);
+      a.placeholder="ποσό €";if(b.amount)a.value=String(b.amount).replace(".",",");
+      const s=document.createElement("select");s.id="bpay-"+b.id;s.setAttribute("aria-label","Ποιος πλήρωσε "+b.name);
+      for(const p of ["p1","p2"]){const o=document.createElement("option");o.value=p;o.textContent=nm(p);s.appendChild(o)}
+      s.value=b.payer;
+      ctl.append(a,s);
+      chk.onclick=async()=>{
+        if(!db)return;
+        const amount=parseAmount(a.value);
+        if(!amount){setStatus("Γράψε το ποσό του λογαριασμού «"+b.name+"» πριν το σημειώσεις.",true);a.focus();return}
+        chk.disabled=true;
+        try{await db.collection("expenses").add({amount,date:isCur?t:due,desc:b.name,category:b.category,payer:s.value,shared:b.shared,billId:b.id,createdAt:Date.now()});setStatus("")}
+        catch(err){setStatus(writeErr(err),true);chk.disabled=false}
+      };
+    }
+    li.append(chk,mid,ctl);ul.appendChild(li);
+  });
+  if(!sorted.length){const li=document.createElement("li");li.className="empty";li.textContent="Εδώ θα εμφανίζονται τα πάγια (ενοίκιο, ΔΕΗ, νερό, internet…). Πρόσθεσε το πρώτο από το «Διαχείριση παγίων» παρακάτω.";ul.appendChild(li)}
+  $("billsSum").textContent=sorted.length?("Πληρώθηκαν "+paidN+" από "+sorted.length+(pendSum>0?" · εκκρεμούν ~"+fmt.format(pendSum):"")):"";
+  $("billsProg").hidden=!sorted.length;$("billsBar").style.width=(sorted.length?paidN/sorted.length*100:0)+"%";
+  const all=$("billsAll");all.textContent="";
+  sorted.forEach(b=>{
+    const li=document.createElement("li");const sp=document.createElement("span");
+    sp.textContent=b.name+" · "+(b.amount?fmt.format(b.amount)+" · ":"")+"στις "+b.day+" του μήνα";
+    const del=document.createElement("button");del.className="billrow-del";del.textContent="Αφαίρεση";
+    del.onclick=async()=>{
+      if(!del.dataset.armed){del.dataset.armed="1";del.textContent="Σίγουρα;";del.classList.add("danger");setTimeout(()=>{if(del.isConnected){delete del.dataset.armed;del.textContent="Αφαίρεση";del.classList.remove("danger")}},4000);return}
+      try{await db.collection("bills").doc(b.id).delete()}catch(err){setStatus(writeErr(err),true)}
+    };
+    li.append(sp,del);all.appendChild(li);
+  });
+}
+$("billForm").addEventListener("submit",async ev=>{
+  ev.preventDefault();
+  if(!db){setStatus("Η αποθήκευση δεν είναι διαθέσιμη ακόμη. Περίμενε να φορτώσει η εφαρμογή.",true);return}
+  const name=$("bName").value.trim();if(!name){$("bName").focus();return}
+  const raw=$("bAmount").value.trim();const amount=raw?parseAmount(raw):0;
+  if(raw&&!amount){setStatus("Γράψε ένα έγκυρο ποσό, π.χ. 60 ή 45,90.",true);$("bAmount").focus();return}
+  const day=Math.min(31,Math.max(1,Math.round(Number($("bDay").value)||1)));
+  try{
+    await db.collection("bills").add({name,amount:amount||0,day,category:$("bCat").value,payer:$("bPayer").value,shared:bShared,createdAt:Date.now()});
+    $("billForm").reset();$("bCat").value="ΔΕΗ";setBShared(true);setStatus("");
+  }catch(err){setStatus(writeErr(err),true)}
+});
+
+$("prev").onclick=()=>{ym.m--;if(ym.m<0){ym.m=11;ym.y--}render()};
+$("next").onclick=()=>{ym.m++;if(ym.m>11){ym.m=0;ym.y++}render()};
+
+$("name1").value=names.p1;$("name2").value=names.p2;
+render();
+
+(async()=>{
+  try{db=window.claude&&await window.claude.use("db")}catch(e){db=null}
+  if(!db){setStatus("Τα δεδομένα δεν είναι διαθέσιμα εδώ. Άνοιξε την εφαρμογή συνδεδεμένος στο claude.ai.",true);render();return}
+  const acc=window.claude.account;
+  if(acc){$("acct").hidden=false;$("acctEmail").textContent="Συνδεδεμένος: "+acc.email();$("signOut").onclick=()=>acc.signOut()}
+  const timer=setTimeout(()=>setStatus("Η φόρτωση αργεί. Έλεγξε τη σύνδεσή σου.",true),10000);
+  db.doc("settings/names").onSnapshot(s=>{
+    if(s.exists){const d=s.data();names={p1:d.p1||names.p1,p2:d.p2||names.p2};
+      if(document.activeElement!==$("name1"))$("name1").value=names.p1;
+      if(document.activeElement!==$("name2"))$("name2").value=names.p2;}
+    render();
+  },()=>{});
+  db.collection("bills").onSnapshot(snap=>{
+    bills=snap.docs.map(d=>{const x=d.data();return{id:d.id,name:String(x.name||"Πάγιο"),amount:Number(x.amount)||0,day:Math.min(31,Math.max(1,Number(x.day)||1)),category:String(x.category||"Άλλο πάγιο"),payer:x.payer==="p2"?"p2":"p1",shared:x.shared!==false,createdAt:Number(x.createdAt)||0}});
+    render();
+  },()=>setStatus("Δεν ήταν δυνατή η φόρτωση των παγίων.",true));
+  db.collection("expenses").onSnapshot(snap=>{
+    clearTimeout(timer);setStatus("");
+    expenses=snap.docs.map(d=>{const x=d.data();return{id:d.id,amount:Number(x.amount)||0,date:String(x.date||""),desc:String(x.desc||""),category:String(x.category||"Άλλα"),payer:x.payer==="p2"?"p2":"p1",shared:!!x.shared,billId:x.billId?String(x.billId):"",createdAt:Number(x.createdAt)||0}});
+    render();
+  },err=>{clearTimeout(timer);setStatus("Δεν ήταν δυνατή η φόρτωση των εξόδων.",true)});
+})();
+})();
+</script>
+
+</body></html>
