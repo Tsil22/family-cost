@@ -191,7 +191,14 @@ details[open] summary{margin-bottom:12px}
       <form id="billForm" autocomplete="off">
         <label class="full">Όνομα<input id="bName" placeholder="π.χ. ΔΕΗ, Ενοίκιο, Internet" maxlength="60" required></label>
         <label>Συνήθες ποσό (€)<input id="bAmount" inputmode="decimal" placeholder="π.χ. 60"></label>
-        <label>Λήγει στις (μέρα, προαιρετικό)<input id="bDay" type="number" min="1" max="31" inputmode="numeric" placeholder="κενό = χωρίς λήξη"></label>
+        <div class="full"><div class="seg" role="group" aria-label="Συχνότητα">
+          <button type="button" id="bf-m" aria-pressed="true">Μηνιαίο</button>
+          <button type="button" id="bf-w" aria-pressed="false">Εβδομαδιαίο</button>
+          <button type="button" id="bf-2w" aria-pressed="false">Ανά 2 εβδομάδες</button>
+        </div></div>
+        <label id="bWdayL" hidden>Κάθε<select id="bWday"><option value="1">Δευτέρα</option><option value="2">Τρίτη</option><option value="3">Τετάρτη</option><option value="4">Πέμπτη</option><option value="5">Παρασκευή</option><option value="6">Σάββατο</option><option value="0">Κυριακή</option></select></label>
+        <label id="bStartL" hidden>Πρώτη πληρωμή<input id="bStart" type="date"></label>
+        <label id="bDayL">Λήγει στις (μέρα, προαιρετικό)<input id="bDay" type="number" min="1" max="31" inputmode="numeric" placeholder="κενό = χωρίς λήξη"></label>
         <label>Κατηγορία<select id="bCat"></select></label>
         <label>Συνήθως πληρώνει<select id="bPayer"><option value="p1">—</option><option value="p2">—</option></select></label>
         <div class="full"><div class="seg" role="group" aria-label="Μοιρασιά παγίου">
@@ -300,6 +307,12 @@ $("sh-personal").onclick=()=>setShared(false);
 function setBShared(v){bShared=v;$("bsh-shared").setAttribute("aria-pressed",String(v));$("bsh-personal").setAttribute("aria-pressed",String(!v))}
 $("bsh-shared").onclick=()=>setBShared(true);
 $("bsh-personal").onclick=()=>setBShared(false);
+let bFreq="m";
+function setBFreq(f){bFreq=f;for(const k of ["m","w","2w"])$("bf-"+k).setAttribute("aria-pressed",String(f===k));
+  $("bWdayL").hidden=f!=="w";$("bStartL").hidden=f!=="2w";$("bDayL").hidden=f!=="m";
+  if(f==="2w"&&!$("bStart").value)$("bStart").value=today();
+  const l=$("bAmount").closest("label");if(l)l.firstChild.textContent=f==="w"?"Ποσό ανά εβδομάδα (€)":f==="2w"?"Ποσό ανά πληρωμή (€)":"Συνήθες ποσό (€)"}
+$("bf-m").onclick=()=>setBFreq("m");$("bf-w").onclick=()=>setBFreq("w");$("bf-2w").onclick=()=>setBFreq("2w");
 
 function parseAmount(s){s=String(s).trim().replace(/\s|€/g,"");if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");const n=Number(s);return isFinite(n)&&n>0?Math.round(n*100)/100:null}
 
@@ -432,26 +445,47 @@ function writeErr(err){
 
 function dueDate(b){const last=new Date(ym.y,ym.m+1,0).getDate();return ym.y+"-"+String(ym.m+1).padStart(2,"0")+"-"+String(Math.min(b.day||last,last)).padStart(2,"0")}
 let editingBillId=null;
+const WD=["Κυριακή","Δευτέρα","Τρίτη","Τετάρτη","Πέμπτη","Παρασκευή","Σάββατο"];
+const WDS=["Κυρ","Δευ","Τρι","Τετ","Πεμ","Παρ","Σαβ"];
+function ds(y,m,d){return y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0")}
+function billInstances(key){
+  const [y,mm]=key.split("-").map(Number),m=mm-1,last=new Date(y,m+1,0).getDate();
+  const out=[];
+  bills.forEach(b=>{
+    if(b.freq==="w"||(b.freq==="2w"&&b.start)){
+      const st=b.freq==="2w"?b.start.split("-").map(Number):null,stT=st?Date.UTC(st[0],st[1]-1,st[2]):0;
+      for(let d=1;d<=last;d++){
+        if(b.freq==="w"){if(new Date(y,m,d).getDay()!==b.wday)continue}
+        else{const diff=Math.round((Date.UTC(y,m,d)-stT)/864e5);if(diff<0||diff%14)continue}
+        const due=ds(y,m,d);out.push({b,due,hasDue:true,iid:b.id+"-"+due,label:b.name+" · "+WDS[new Date(y,m,d).getDay()]+" "+d+"/"+(m+1),pay:expenses.find(e=>e.billId===b.id&&e.occ===due)})}
+    }else{
+      const due=ds(y,m,Math.min(b.day||last,last));
+      out.push({b,due,hasDue:!!b.day,iid:b.id,label:b.name,pay:expenses.find(e=>e.billId===b.id&&!e.occ&&e.date.startsWith(key))});
+    }
+  });
+  return out.sort((a,c)=>(a.hasDue?a.due:"9")<(c.hasDue?c.due:"9")?-1:(a.hasDue?a.due:"9")>(c.hasDue?c.due:"9")?1:a.label.localeCompare(c.label,"el"));
+}
+function freqText(b){return b.freq==="2w"?"ανά 2 εβδομάδες από "+(b.start?Number(b.start.slice(8,10))+"/"+Number(b.start.slice(5,7))+"/"+b.start.slice(0,4):"—"):b.freq==="w"?"κάθε "+WD[b.wday]:(b.day?"στις "+b.day+" του μήνα":"χωρίς λήξη")}
 function renderBills(key){
   const ul=$("bills");ul.textContent="";
-  const sorted=[...bills].sort((a,b)=>(a.day||99)-(b.day||99)||a.name.localeCompare(b.name,"el"));
+  const inst=billInstances(key);
   let paidN=0,pendSum=0;
   const t=today(),isCur=key===t.slice(0,7);
-  sorted.forEach(b=>{
-    const pay=expenses.find(e=>e.billId===b.id&&e.date.startsWith(key));
-    const due=dueDate(b);
+  const isLate=i=>i.hasDue&&t>i.due&&key<=t.slice(0,7);
+  inst.forEach(i=>{
+    const b=i.b,pay=i.pay,due=i.due;
     const li=document.createElement("li");li.className="bill"+(pay?" paid":"");
     const chk=document.createElement("button");chk.className="check";chk.textContent=pay?"✓":"";
-    chk.setAttribute("aria-label",pay?"Αναίρεση πληρωμής "+b.name:"Σημείωση ως πληρωμένο "+b.name);
+    chk.setAttribute("aria-label",pay?"Αναίρεση πληρωμής "+i.label:"Σημείωση ως πληρωμένο "+i.label);
     const mid=document.createElement("div");mid.style.minWidth="0";
-    const n=document.createElement("div");n.className="bname";n.textContent=b.name;
+    const n=document.createElement("div");n.className="bname";n.textContent=i.label;
     const meta=document.createElement("div");meta.className="bmeta";
     const st=document.createElement("span");
     if(pay){paidN++;st.className="st ok";st.textContent="Πληρώθηκε";meta.append(st,Number(pay.date.slice(8,10))+"/"+Number(pay.date.slice(5,7))+" από "+nm(pay.payer))}
     else{
-      const late=!!b.day&&(t>due)&&key<=t.slice(0,7);
+      const late=isLate(i);
       st.className="st "+(late?"late":"pend");st.textContent=late?"Ληξιπρόθεσμο":"Εκκρεμεί";
-      meta.append(st,(b.day?"λήγει "+Number(due.slice(8,10))+"/"+(ym.m+1):"χωρίς λήξη")+" · "+(b.shared?"κοινό":"προσωπικό"));
+      meta.append(st,(b.freq==="w"?"εβδομαδιαίο":b.freq==="2w"?"ανά 2 εβδομάδες":(i.hasDue?"λήγει "+Number(due.slice(8,10))+"/"+Number(due.slice(5,7)):"χωρίς λήξη"))+" · "+(b.shared?"κοινό":"προσωπικό"));
       pendSum+=b.amount;
     }
     if(b.category&&b.category!==b.name){const c=document.createElement("span");c.className="chip";c.textContent=b.category;meta.appendChild(c)}
@@ -461,44 +495,46 @@ function renderBills(key){
       const v=document.createElement("span");v.className="num amtv";v.textContent=fmt.format(pay.amount);ctl.appendChild(v);
       chk.onclick=()=>removeExpense(pay.id);
     }else{
-      const a=document.createElement("input");a.inputMode="decimal";a.id="bamt-"+b.id;a.setAttribute("aria-label","Ποσό "+b.name);
+      const a=document.createElement("input");a.inputMode="decimal";a.id="bamt-"+i.iid;a.setAttribute("aria-label","Ποσό "+i.label);
       a.placeholder="ποσό €";if(b.amount)a.value=String(b.amount).replace(".",",");
-      const s=document.createElement("select");s.id="bpay-"+b.id;s.setAttribute("aria-label","Ποιος πλήρωσε "+b.name);
+      const s=document.createElement("select");s.id="bpay-"+i.iid;s.setAttribute("aria-label","Ποιος πλήρωσε "+i.label);
       for(const p of ["p1","p2"]){const o=document.createElement("option");o.value=p;o.textContent=nm(p);s.appendChild(o)}
       s.value=b.payer;
       ctl.append(a,s);
       chk.onclick=async()=>{
         if(!db)return;
         const amount=parseAmount(a.value);
-        if(!amount){setStatus("Γράψε το ποσό του λογαριασμού «"+b.name+"» πριν το σημειώσεις.",true);a.focus();return}
+        if(!amount){setStatus("Γράψε το ποσό για «"+i.label+"» πριν το σημειώσεις.",true);a.focus();return}
         chk.disabled=true;
-        try{await db.collection("expenses").add({amount,date:isCur?t:due,desc:b.name,category:b.category,payer:s.value,shared:b.shared,billId:b.id,createdAt:Date.now()});setStatus("")}
+        const d={amount,date:b.freq!=="m"?due:(isCur?t:due),desc:b.name,category:b.category,payer:s.value,shared:b.shared,billId:b.id,createdAt:Date.now()};
+        if(b.freq!=="m")d.occ=due;
+        try{await db.collection("expenses").add(d);setStatus("")}
         catch(err){setStatus(writeErr(err),true);chk.disabled=false}
       };
     }
     li.append(chk,mid,ctl);ul.appendChild(li);
   });
-  if(!sorted.length){const li=document.createElement("li");li.className="empty";li.textContent="Εδώ θα εμφανίζονται τα πάγια (ενοίκιο, ΔΕΗ, νερό, internet…). Πρόσθεσε το πρώτο από το «Διαχείριση παγίων» παρακάτω.";ul.appendChild(li)}
+  if(!inst.length){const li=document.createElement("li");li.className="empty";li.textContent="Εδώ θα εμφανίζονται τα πάγια (ενοίκιο, ΔΕΗ, νερό, internet…). Πρόσθεσε το πρώτο από το «Διαχείριση παγίων» παρακάτω.";ul.appendChild(li)}
   {const spent=expenses.filter(e=>e.category!==SETTLE&&e.date.startsWith(key)).reduce((a,e)=>a+e.amount,0);
-   const pend=sorted.filter(b=>!expenses.some(e=>e.billId===b.id&&e.date.startsWith(key)));
+   const pend=inst.filter(i=>!i.pay);
    $("expSpent").textContent=fmt.format(spent);$("expPending").textContent=fmt.format(pendSum);$("expTotal").textContent=fmt.format(spent+pendSum);
-   $("expSum").textContent=sorted.length?(pend.length?pend.length+" πάγια εκκρεμούν":"όλα τα πάγια πληρώθηκαν"):"";
+   $("expSum").textContent=inst.length?(pend.length?pend.length+" πληρωμές εκκρεμούν":"όλα τα πάγια πληρώθηκαν"):"";
    const el=$("expList");el.textContent="";
-   pend.forEach(b=>{const li=document.createElement("li");li.className="row";
-     const d=document.createElement("div");d.className="desc";const n=document.createElement("div");n.textContent=b.name;
-     const m=document.createElement("div");m.className="meta";const due=dueDate(b);const late=!!b.day&&t>due&&key<=t.slice(0,7);
+   pend.forEach(i=>{const li=document.createElement("li");li.className="row";
+     const d=document.createElement("div");d.className="desc";const n=document.createElement("div");n.textContent=i.label;
+     const m=document.createElement("div");m.className="meta";const late=isLate(i);
      const st=document.createElement("span");st.className="st "+(late?"late":"pend");st.textContent=late?"Ληξιπρόθεσμο":"Εκκρεμεί";
-     m.append(st,b.day?"λήγει "+Number(due.slice(8,10))+"/"+(ym.m+1):"χωρίς λήξη");d.append(n,m);
-     const a=document.createElement("div");a.className="amt num";a.textContent=b.amount?fmt.format(b.amount):"—";
+     m.append(st,i.b.freq==="w"?"εβδομαδιαίο":i.b.freq==="2w"?"ανά 2 εβδομάδες":(i.hasDue?"λήγει "+Number(i.due.slice(8,10))+"/"+Number(i.due.slice(5,7)):"χωρίς λήξη"));d.append(n,m);
+     const a=document.createElement("div");a.className="amt num";a.textContent=i.b.amount?fmt.format(i.b.amount):"—";
      li.append(d,a);li.style.cursor="pointer";li.onclick=()=>showTab("pagia");el.appendChild(li)});
-   if(!sorted.length){const li=document.createElement("li");li.className="empty";li.textContent="Πρόσθεσε τα πάγια σου από την καρτέλα «Πάγια» για να βλέπεις εδώ τι αναμένεται.";el.appendChild(li)}
+   if(!inst.length){const li=document.createElement("li");li.className="empty";li.textContent="Πρόσθεσε τα πάγια σου από την καρτέλα «Πάγια» για να βλέπεις εδώ τι αναμένεται.";el.appendChild(li)}
    else if(!pend.length){const li=document.createElement("li");li.className="empty";li.textContent="Όλα τα πάγια του μήνα πληρώθηκαν.";el.appendChild(li)}}
-  $("billsSum").textContent=sorted.length?("Πληρώθηκαν "+paidN+" από "+sorted.length+(pendSum>0?" · εκκρεμούν ~"+fmt.format(pendSum):"")):"";
-  $("billsProg").hidden=!sorted.length;$("billsBar").style.width=(sorted.length?paidN/sorted.length*100:0)+"%";
+  $("billsSum").textContent=inst.length?("Πληρώθηκαν "+paidN+" από "+inst.length+(pendSum>0?" · εκκρεμούν ~"+fmt.format(pendSum):"")):"";
+  $("billsProg").hidden=!inst.length;$("billsBar").style.width=(inst.length?paidN/inst.length*100:0)+"%";
   const all=$("billsAll");all.textContent="";
-  sorted.forEach(b=>{
+  [...bills].sort((a,b)=>a.name.localeCompare(b.name,"el")).forEach(b=>{
     const li=document.createElement("li");const sp=document.createElement("span");
-    sp.textContent=b.name+" · "+(b.amount?fmt.format(b.amount)+" · ":"")+(b.day?"στις "+b.day+" του μήνα":"χωρίς λήξη");
+    sp.textContent=b.name+" · "+(b.amount?fmt.format(b.amount)+" · ":"")+freqText(b);
     const ed=document.createElement("button");ed.className="billrow-del";ed.textContent="Αλλαγή";ed.onclick=()=>startBillEdit(b);
     const ops=document.createElement("span");ops.style.display="flex";ops.style.gap="4px";
     const del=document.createElement("button");del.className="billrow-del";del.textContent="Αφαίρεση";
@@ -516,16 +552,16 @@ $("billForm").addEventListener("submit",async ev=>{
   const raw=$("bAmount").value.trim();const amount=raw?parseAmount(raw):0;
   if(raw&&!amount){setStatus("Γράψε ένα έγκυρο ποσό, π.χ. 60 ή 45,90.",true);$("bAmount").focus();return}
   const dv=Math.round(Number($("bDay").value)||0);const day=dv?Math.min(31,Math.max(1,dv)):0;
-  const data={name,amount:amount||0,day,category:$("bCat").value,payer:$("bPayer").value,shared:bShared};
+  const data={name,amount:amount||0,day:bFreq==="m"?day:0,freq:bFreq,wday:bFreq==="w"?Number($("bWday").value):0,start:bFreq==="2w"?($("bStart").value||today()):"",category:$("bCat").value,payer:$("bPayer").value,shared:bShared};
   try{
     if(editingBillId){const old=bills.find(x=>x.id===editingBillId);await db.collection("bills").doc(editingBillId).set({...data,createdAt:old?.createdAt||Date.now()})}
     else await db.collection("bills").add({...data,createdAt:Date.now()});
     resetBillForm();setStatus("");
   }catch(err){setStatus(writeErr(err),true)}
 });
-function resetBillForm(){editingBillId=null;$("billForm").reset();$("bCat").value="ΔΕΗ";setBShared(true);$("bSave").textContent="Προσθήκη παγίου";$("bCancel").hidden=true}
+function resetBillForm(){editingBillId=null;$("billForm").reset();$("bCat").value="ΔΕΗ";setBShared(true);setBFreq("m");$("bSave").textContent="Προσθήκη παγίου";$("bCancel").hidden=true}
 function startBillEdit(b){
-  editingBillId=b.id;$("bName").value=b.name;$("bAmount").value=b.amount?String(b.amount).replace(".",","):"";$("bDay").value=b.day||"";
+  editingBillId=b.id;$("bName").value=b.name;$("bAmount").value=b.amount?String(b.amount).replace(".",","):"";$("bDay").value=b.day||"";$("bStart").value=b.start||"";setBFreq(b.freq||"m");$("bWday").value=String(b.wday||0);
   ensureOpt($("bCat"),b.category);$("bCat").value=b.category;$("bPayer").value=b.payer;setBShared(b.shared);
   $("bSave").textContent="Αποθήκευση αλλαγών";$("bCancel").hidden=false;$("bName").focus();
 }
@@ -534,7 +570,7 @@ $("bCancel").onclick=resetBillForm;
 function exportData(){
   const o={app:"koina-exoda",v:1,settings:{names},bills:{},expenses:{}};
   bills.forEach(b=>{const {id,...r}=b;o.bills[id]=r});
-  expenses.forEach(e=>{const {id,...r}=e;if(!r.billId)delete r.billId;o.expenses[id]=r});
+  expenses.forEach(e=>{const {id,...r}=e;if(!r.billId)delete r.billId;if(!r.occ)delete r.occ;o.expenses[id]=r});
   return JSON.stringify(o);
 }
 $("exportBtn").onclick=()=>{
@@ -552,10 +588,11 @@ $("importBtn").onclick=async()=>{
   try{
     if(o.settings&&o.settings.names){const n=o.settings.names;await db.doc("settings/names").set({p1:String(n.p1||"Άτομο 1").slice(0,24),p2:String(n.p2||"Άτομο 2").slice(0,24)})}
     for(const [id,b] of Object.entries(o.bills||{})){if(!ok(id))continue;
-      await db.collection("bills").doc(id).set({name:String(b.name||"Πάγιο").slice(0,60),amount:Number(b.amount)||0,day:Math.min(31,Math.max(0,Math.round(Number(b.day)||0))),category:String(b.category||"Άλλο πάγιο"),payer:b.payer==="p2"?"p2":"p1",shared:b.shared!==false,createdAt:Number(b.createdAt)||Date.now()});nb++}
+      await db.collection("bills").doc(id).set({name:String(b.name||"Πάγιο").slice(0,60),amount:Number(b.amount)||0,day:Math.min(31,Math.max(0,Math.round(Number(b.day)||0))),freq:["w","2w"].includes(b.freq)?b.freq:"m",wday:Math.min(6,Math.max(0,Math.round(Number(b.wday)||0))),start:/^\d{4}-\d{2}-\d{2}$/.test(b.start||"")?b.start:"",category:String(b.category||"Άλλο πάγιο"),payer:b.payer==="p2"?"p2":"p1",shared:b.shared!==false,createdAt:Number(b.createdAt)||Date.now()});nb++}
     for(const [id,e] of Object.entries(o.expenses||{})){if(!ok(id))continue;
       const d={amount:Number(e.amount)||0,date:/^\d{4}-\d{2}-\d{2}$/.test(e.date)?e.date:today(),desc:String(e.desc||"").slice(0,80),category:String(e.category||"Άλλα"),payer:e.payer==="p2"?"p2":"p1",shared:!!e.shared,createdAt:Number(e.createdAt)||Date.now()};
       if(e.billId&&ok(String(e.billId)))d.billId=String(e.billId);
+      if(/^\d{4}-\d{2}-\d{2}$/.test(e.occ||""))d.occ=e.occ;
       await db.collection("expenses").doc(id).set(d);ne++}
     m.textContent="Έγινε: "+ne+" κινήσεις και "+nb+" πάγια. Αν το ξανακάνεις, δεν θα διπλασιαστούν.";$("xferText").value="";
   }catch(err){m.className="status err";m.textContent=writeErr(err)}
@@ -604,10 +641,10 @@ function renderReport(){
     head.append(mk("b",null,"Αναφορά "+MONTHS[ym.m]+" "+ym.y),mk("span",null,gen));r.appendChild(head);
     r.appendChild(tiles([["Σύνολο",fmt.format(tot)],["Κοινά",fmt.format(sh)],["Προσωπικά",fmt.format(tot-sh)],["Πλήρωσε "+nm("p1"),fmt.format(sum(list.filter(e=>e.payer==="p1")))],["Πλήρωσε "+nm("p2"),fmt.format(sum(list.filter(e=>e.payer==="p2")))]]));
     if(bills.length){
-      const rows=[...bills].sort((a,b)=>a.name.localeCompare(b.name,"el")).map(b=>{const pay=expenses.find(e=>e.billId===b.id&&e.date.startsWith(key));
-        return [b.name,pay?"Πληρώθηκε "+Number(pay.date.slice(8,10))+"/"+(ym.m+1)+" ("+nm(pay.payer)+")":"Εκκρεμεί",fmt.format(pay?pay.amount:b.amount)]});
-      const paid=bills.filter(b=>expenses.some(e=>e.billId===b.id&&e.date.startsWith(key))).length;
-      r.appendChild(sec("Πάγια ("+paid+" από "+bills.length+" πληρώθηκαν)",table(["Πάγιο","Κατάσταση","Ποσό"],rows,null,[2])));
+      const inst=billInstances(key);
+      const rows=inst.map(i=>[i.label,i.pay?"Πληρώθηκε "+Number(i.pay.date.slice(8,10))+"/"+Number(i.pay.date.slice(5,7))+" ("+nm(i.pay.payer)+")":"Εκκρεμεί",fmt.format(i.pay?i.pay.amount:i.b.amount)]);
+      const paid=inst.filter(i=>i.pay).length;
+      r.appendChild(sec("Πάγια ("+paid+" από "+inst.length+" πληρώθηκαν)",table(["Πάγιο","Κατάσταση","Ποσό"],rows,null,[2])));
     }
     r.appendChild(sec("Ανά κατηγορία",list.length?catTable(list,tot):mk("p","muted","Καμία κίνηση αυτόν τον μήνα.")));
     if(list.length)r.appendChild(sec("Κινήσεις ("+list.length+")",table(["Ημ/νία","Περιγραφή","Κατηγορία","Ποιος","Ποσό"],
@@ -672,12 +709,12 @@ render();
     render();
   },()=>{});
   db.collection("bills").onSnapshot(snap=>{
-    bills=snap.docs.map(d=>{const x=d.data();return{id:d.id,name:String(x.name||"Πάγιο"),amount:Number(x.amount)||0,day:Math.min(31,Math.max(0,Math.round(Number(x.day)||0))),category:String(x.category||"Άλλο πάγιο"),payer:x.payer==="p2"?"p2":"p1",shared:x.shared!==false,createdAt:Number(x.createdAt)||0}});
+    bills=snap.docs.map(d=>{const x=d.data();return{id:d.id,name:String(x.name||"Πάγιο"),amount:Number(x.amount)||0,day:Math.min(31,Math.max(0,Math.round(Number(x.day)||0))),freq:["w","2w"].includes(x.freq)?x.freq:"m",wday:Math.min(6,Math.max(0,Math.round(Number(x.wday)||0))),start:/^\d{4}-\d{2}-\d{2}$/.test(x.start||"")?x.start:"",category:String(x.category||"Άλλο πάγιο"),payer:x.payer==="p2"?"p2":"p1",shared:x.shared!==false,createdAt:Number(x.createdAt)||0}});
     render();
   },()=>setStatus("Δεν ήταν δυνατή η φόρτωση των παγίων.",true));
   db.collection("expenses").onSnapshot(snap=>{
     clearTimeout(timer);setStatus("");
-    expenses=snap.docs.map(d=>{const x=d.data();return{id:d.id,amount:Number(x.amount)||0,date:String(x.date||""),desc:String(x.desc||""),category:String(x.category||"Άλλα"),payer:x.payer==="p2"?"p2":"p1",shared:!!x.shared,billId:x.billId?String(x.billId):"",createdAt:Number(x.createdAt)||0}});
+    expenses=snap.docs.map(d=>{const x=d.data();return{id:d.id,amount:Number(x.amount)||0,date:String(x.date||""),desc:String(x.desc||""),category:String(x.category||"Άλλα"),payer:x.payer==="p2"?"p2":"p1",shared:!!x.shared,billId:x.billId?String(x.billId):"",occ:/^\d{4}-\d{2}-\d{2}$/.test(x.occ||"")?x.occ:"",createdAt:Number(x.createdAt)||0}});
     render();
   },err=>{clearTimeout(timer);setStatus("Δεν ήταν δυνατή η φόρτωση των εξόδων.",true)});
 })();
