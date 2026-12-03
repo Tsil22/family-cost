@@ -115,6 +115,17 @@ ul.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .mlist li span{min-width:0;overflow-wrap:anywhere}
 @media (max-width:480px){.bill{grid-template-columns:auto minmax(0,1fr)}.bctl{grid-column:1/-1;justify-content:flex-start;padding-left:44px}}
 #billsAll{margin-top:14px}
+.wrap{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border-top:1px solid var(--line);
+  padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
+.tabbar button{border:0;background:none;border-radius:10px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:.72rem;color:var(--muted)}
+.tabbar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabbar button[aria-current="page"]{color:var(--accent);font-weight:600}
+.tabbar button[aria-current="page"] svg{stroke-width:2.2}
+.expgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.expgrid .v{font-size:1rem}
+#expList .row{grid-template-columns:minmax(0,1fr) auto}
+@media (max-width:420px){.expgrid{grid-template-columns:1fr 1fr}.expgrid .who:last-child{grid-column:1/-1}}
 .xfer{display:flex;flex-direction:column;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
 .xfer p{margin:0;font-size:.85rem}
 textarea{font:inherit;font-size:.8rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%;resize:vertical}
@@ -141,7 +152,7 @@ details[open] summary{margin-bottom:12px}
   </div>
   <div class="status" id="status">Φόρτωση δεδομένων…</div>
 
-  <section class="panel" aria-labelledby="sumH">
+  <section class="panel" data-tab="arxiki" aria-labelledby="sumH">
     <div class="total">
       <h2 id="sumH">Σύνολο μήνα</h2>
       <span class="big num" id="total">0,00 €</span>
@@ -157,7 +168,21 @@ details[open] summary{margin-bottom:12px}
     <div class="cats" id="cats"></div>
   </section>
 
-  <section class="panel" aria-labelledby="billsH">
+  <section class="panel" data-tab="arxiki" aria-labelledby="expH">
+    <div class="billhead">
+      <h2 id="expH">Αναμενόμενα μήνα</h2>
+      <span class="num muted" id="expSum"></span>
+    </div>
+    <div class="expgrid">
+      <div class="who"><span class="lbl">Έχουν πληρωθεί</span><span class="v num" id="expSpent">0,00 €</span></div>
+      <div class="who"><span class="lbl">Αναμένονται ακόμα</span><span class="v num" id="expPending">0,00 €</span></div>
+      <div class="who"><span class="lbl">Εκτίμηση μήνα</span><span class="v num" id="expTotal">0,00 €</span></div>
+    </div>
+    <ul class="list" id="expList"></ul>
+    <div class="actions"><button type="button" id="goBills">Όλα τα πάγια</button><button type="button" class="primary" id="goAdd">+ Νέο έξοδο</button></div>
+  </section>
+
+  <section class="panel" data-tab="pagia" aria-labelledby="billsH">
     <div class="billhead">
       <h2 id="billsH">Πάγια μήνα</h2>
       <span class="num muted" id="billsSum"></span>
@@ -183,7 +208,7 @@ details[open] summary{margin-bottom:12px}
     </details>
   </section>
 
-  <section class="panel" aria-labelledby="addH">
+  <section class="panel" data-tab="exoda" aria-labelledby="addH">
     <h2 id="addH">Νέο έξοδο</h2>
     <form id="form" autocomplete="off">
       <label>Ποσό (€)<input id="amount" inputmode="decimal" placeholder="π.χ. 42,50" required></label>
@@ -202,14 +227,14 @@ details[open] summary{margin-bottom:12px}
     </form>
   </section>
 
-  <section class="panel" aria-labelledby="listH">
+  <section class="panel" data-tab="exoda" aria-labelledby="listH">
     <h2 id="listH">Κινήσεις μήνα</h2>
     <ul class="list" id="list"><li class="empty">Τα έξοδα του μήνα θα εμφανιστούν εδώ. Πρόσθεσε το πρώτο από τη φόρμα παραπάνω.</li></ul>
   </section>
 
-  <section class="panel">
-    <details>
-      <summary>Ρυθμίσεις</summary>
+  <section class="panel" data-tab="rythmiseis" aria-labelledby="setH">
+    <div>
+      <h2 id="setH" style="margin-bottom:12px">Ρυθμίσεις</h2>
       <form id="namesForm">
         <label>Όνομα 1<input id="name1" maxlength="24"></label>
         <label>Όνομα 2<input id="name2" maxlength="24"></label>
@@ -223,9 +248,16 @@ details[open] summary{margin-bottom:12px}
         <div class="status" id="xferMsg"></div>
       </div>
       <div class="acct" id="acct" hidden><span id="acctEmail"></span><button type="button" id="signOut">Αποσύνδεση</button></div>
-    </details>
+    </div>
   </section>
 </div>
+
+<nav class="tabbar" aria-label="Μενού">
+  <button type="button" data-go="arxiki"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/></svg>Αρχική</button>
+  <button type="button" data-go="pagia"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/></svg>Πάγια</button>
+  <button type="button" data-go="exoda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>Έξοδα</button>
+  <button type="button" data-go="rythmiseis"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Ρυθμίσεις</button>
+</nav>
 
 <script>
 (function(){
@@ -437,6 +469,20 @@ function renderBills(key){
     li.append(chk,mid,ctl);ul.appendChild(li);
   });
   if(!sorted.length){const li=document.createElement("li");li.className="empty";li.textContent="Εδώ θα εμφανίζονται τα πάγια (ενοίκιο, ΔΕΗ, νερό, internet…). Πρόσθεσε το πρώτο από το «Διαχείριση παγίων» παρακάτω.";ul.appendChild(li)}
+  {const spent=expenses.filter(e=>e.category!==SETTLE&&e.date.startsWith(key)).reduce((a,e)=>a+e.amount,0);
+   const pend=sorted.filter(b=>!expenses.some(e=>e.billId===b.id&&e.date.startsWith(key)));
+   $("expSpent").textContent=fmt.format(spent);$("expPending").textContent=fmt.format(pendSum);$("expTotal").textContent=fmt.format(spent+pendSum);
+   $("expSum").textContent=sorted.length?(pend.length?pend.length+" πάγια εκκρεμούν":"όλα τα πάγια πληρώθηκαν"):"";
+   const el=$("expList");el.textContent="";
+   pend.forEach(b=>{const li=document.createElement("li");li.className="row";
+     const d=document.createElement("div");d.className="desc";const n=document.createElement("div");n.textContent=b.name;
+     const m=document.createElement("div");m.className="meta";const due=dueDate(b);const late=!!b.day&&t>due&&key<=t.slice(0,7);
+     const st=document.createElement("span");st.className="st "+(late?"late":"pend");st.textContent=late?"Ληξιπρόθεσμο":"Εκκρεμεί";
+     m.append(st,b.day?"λήγει "+Number(due.slice(8,10))+"/"+(ym.m+1):"χωρίς λήξη");d.append(n,m);
+     const a=document.createElement("div");a.className="amt num";a.textContent=b.amount?fmt.format(b.amount):"—";
+     li.append(d,a);li.style.cursor="pointer";li.onclick=()=>showTab("pagia");el.appendChild(li)});
+   if(!sorted.length){const li=document.createElement("li");li.className="empty";li.textContent="Πρόσθεσε τα πάγια σου από την καρτέλα «Πάγια» για να βλέπεις εδώ τι αναμένεται.";el.appendChild(li)}
+   else if(!pend.length){const li=document.createElement("li");li.className="empty";li.textContent="Όλα τα πάγια του μήνα πληρώθηκαν.";el.appendChild(li)}}
   $("billsSum").textContent=sorted.length?("Πληρώθηκαν "+paidN+" από "+sorted.length+(pendSum>0?" · εκκρεμούν ~"+fmt.format(pendSum):"")):"";
   $("billsProg").hidden=!sorted.length;$("billsBar").style.width=(sorted.length?paidN/sorted.length*100:0)+"%";
   const all=$("billsAll");all.textContent="";
@@ -505,6 +551,20 @@ $("importBtn").onclick=async()=>{
   }catch(err){m.className="status err";m.textContent=writeErr(err)}
   finally{$("importBtn").disabled=false}
 };
+
+const TABS=["arxiki","pagia","exoda","rythmiseis"];
+function showTab(t){
+  if(!TABS.includes(t))t="arxiki";
+  document.querySelectorAll("[data-tab]").forEach(s=>s.hidden=s.dataset.tab!==t);
+  document.querySelectorAll(".tabbar button").forEach(b=>{if(b.dataset.go===t)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
+  if(location.hash.slice(1)!==t){try{history.replaceState(null,"","#"+t)}catch(e){}}
+  window.scrollTo(0,0);
+}
+document.querySelectorAll(".tabbar button").forEach(b=>b.onclick=()=>showTab(b.dataset.go));
+window.addEventListener("hashchange",()=>showTab(location.hash.slice(1)));
+$("goBills").onclick=()=>showTab("pagia");
+$("goAdd").onclick=()=>{showTab("exoda");$("amount").focus()};
+showTab(location.hash.slice(1));
 
 $("prev").onclick=()=>{ym.m--;if(ym.m<0){ym.m=11;ym.y--}render()};
 $("next").onclick=()=>{ym.m++;if(ym.m>11){ym.m=0;ym.y++}render()};
